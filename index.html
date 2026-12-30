@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>ギフト交換リスト</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif;background:#fff5f9;color:#1a1a2e;padding:24px 16px}
+main{max-width:1100px;margin:0 auto}
+h1{color:#e0457b;font-size:1.3rem;margin-bottom:6px}
+p.lead{font-size:.85rem;color:#4a4a6a;margin-bottom:8px}
+#bar{position:sticky;top:0;z-index:10;background:#fff5f9;padding:8px 0 10px;margin-bottom:8px;font-size:.85rem;font-weight:700;color:#c4335f}
+#count{color:#7d3c98}
+#net{margin-top:2px}
+#net button{margin-left:8px;padding:4px 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;gap:10px;background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 12px rgba(224,69,123,.1);border:2px solid transparent}
+.card.taken{background:#f3eaf8;border-color:#c39bd3}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.no{font-weight:700;color:#e0457b;font-size:1.05rem}
+.badge{font-size:.7rem;font-weight:700;background:#f9d6e4;color:#c4335f;border-radius:20px;padding:3px 9px}
+.item a{display:block;color:inherit;text-decoration:none}
+.item img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;background:#f4f4f8;margin-bottom:8px}
+.item.off{opacity:.35}
+.pair .item a{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:start}
+.pair .item img{margin:0}
+.shop{font-size:.72rem;color:#8a8aa0;margin-bottom:3px}
+.name{font-size:.88rem;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+label{display:flex;gap:8px;align-items:center;width:100%;min-height:44px;margin-top:10px;padding:0 10px;border:1.5px solid #e0e0ee;border-radius:8px;font-size:.85rem;cursor:pointer}
+label:has(input:checked){border-color:#e0457b;background:#fff5f9}
+.more{font-size:.72rem;color:#c4335f;margin-top:3px}
+.ask{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.ask button{min-height:40px}
+.ask button.keep{background:#f4f4f8;color:#4a4a6a}
+.foot{margin-top:auto}
+[hidden]{display:none!important}
+form{display:flex;gap:6px}
+input[type=text]{flex:1;min-width:0;padding:8px 10px;border:1.5px solid #e0e0ee;border-radius:8px;font-size:16px}
+button{padding:8px 14px;border:0;border-radius:8px;background:#e0457b;color:#fff;font-weight:700;font-size:.82rem;cursor:pointer;white-space:nowrap}
+button:disabled{background:#c9c9d6;cursor:default}
+button.cancel{background:#fff;color:#9b59b6;border:1.5px solid #9b59b6;margin-top:6px}
+.winner{font-weight:700;color:#7d3c98;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>ギフト交換リスト</h1>
+<p class="lead">獲得した景品に名前を入力して「登録」を押してください。1つの景品につき1人、早い者勝ちです。</p>
+<p class="lead">名前はこのページを見る全員に表示されます(ニックネームで大丈夫です)。取り消しは、登録したのと同じブラウザからできます。</p>
+<div id="bar"><div id="count"></div><div id="msg" role="status"></div><div id="net" role="alert">読み込み中…</div></div>
+<div class="grid" id="grid"></div>
+</main>
+<script>
+// Apps Script のウェブアプリURL(…/exec)。空のときは共有しないお試し表示
+const API_URL = 'https://script.google.com/macros/s/AKfycbwqP3kB0c36jCKnfS61D5xFI4WSIvnIQL9TxVTbwX_jtyHZwxrZb3eCMaBIORp-PkpX/exec';
+const PRIZES = [{"n": 1, "type": "one", "items": [{"cat": "髪形フル", "shop": "Li-ne_Shop", "name": "ローツインテールヘア", "url": "https://booth.pm/ja/items/9472177", "img": "https://booth.pximg.net/c/300x300_a2_g5/5b6f1a07-833e-4d67-818f-e32612e474ca/i/9472177/c732835e-fdd9-47a7-85ca-c249f6090cca_base_resized.jpg"}]}, {"n": 2, "type": "one", "items": [{"cat": "衣装単品", "shop": "MAISON DARC.", "name": "BASIC CONNECT SERIES /// - ALLURE", "url": "https://maisondarc.booth.pm/items/9330254", "img": "https://booth.pximg.net/c/300x300_a2_g5/10381146-5d7a-447b-b65f-c08de6424a27/i/9330254/3dd01101-fddc-4e2c-84ab-200d5e76c8da_base_resized.jpg"}]}, {"n": 3, "type": "one", "items": [{"cat": "衣装単品", "shop": "EDEN Oasis", "name": "FALLEN SAILOR", "url": "https://booth.pm/ja/items/9275879", "img": "https://booth.pximg.net/c/300x300_a2_g5/511e7053-06e1-4c7c-8d9e-8f4e5aa6ea33/i/9275879/67bc49d8-c94f-4ab5-9870-6d85bfbe30f7_base_resized.jpg"}]}, {"n": 4, "type": "one", "items": [{"cat": "衣装単品", "shop": "LOOSE END.", "name": "Cupid Denim", "url": "https://booth.pm/ja/items/9285986", "img": "https://booth.pximg.net/c/300x300_a2_g5/dd7664e2-4a1c-4fd2-be8f-b28860725bd6/i/9285986/ac4e2e15-5e1e-400f-8708-09193f69eb3b_base_resized.jpg"}]}, {"n": 5, "type": "one", "items": [{"cat": "改変ツール", "shop": "スズ製作所", "name": "【アバター想定ベイクツール】Aorith", "url": "https://booth.pm/ja/items/7448550", "img": "https://booth.pximg.net/c/300x300_a2_g5/e553a78a-fc9b-4cf4-a64b-d8291d1ffd82/i/7448550/efa1076a-fbc9-498c-987f-d7d2438899b3_base_resized.jpg"}]}, {"n": 6, "type": "one", "items": [{"cat": "衣装フル", "shop": "Chocolate rice", "name": "Bunny Heart Sailor", "url": "https://chocolaterice.booth.pm/items/8502426", "img": "https://booth.pximg.net/c/300x300_a2_g5/817e9a9a-020c-4fac-8b21-96f80d6e25cb/i/8502426/4d22578c-cf65-4577-9396-0003703d2cbc_base_resized.jpg"}]}, {"n": 7, "type": "one", "items": [{"cat": "ギミック", "shop": "おちょ工房", "name": "うちの子ツーショットメーカー", "url": "https://ochoco-workshop.booth.pm/items/7594329", "img": "https://booth.pximg.net/c/300x300_a2_g5/70daca45-d794-41f5-a1a3-0c4b39e14311/i/7594329/e029cf9d-beb3-428d-9e7b-ae3473c2b0e3_base_resized.jpg"}]}, {"n": 8, "type": "one", "items": [{"cat": "衣装単品", "shop": "VELLIE", "name": "Sugar Punk - SWEET", "url": "https://booth.pm/ja/items/8641014", "img": "https://booth.pximg.net/c/300x300_a2_g5/3010b825-ea16-4bf4-8382-806a47c9e0cc/i/8641014/39427f1f-2df1-4062-a936-2944c0eda495_base_resized.jpg"}]}, {"n": 9, "type": "one", "items": [{"cat": "衣装フル", "shop": "mashiro", "name": "《 Lilith Doll 》「リリスドール」", "url": "https://mashiro-vrc.booth.pm/items/9216028", "img": "https://booth.pximg.net/c/300x300_a2_g5/7a3410b9-cd7b-458a-b08a-c706c6fa8b68/i/9216028/5ebef70c-7c40-496a-a0fc-37f29646dc77_base_resized.jpg"}]}, {"n": 10, "type": "set", "items": [{"cat": "アクセ単品", "shop": "APIN SHOP", "name": "PyokopyokoHat", "url": "https://apin.booth.pm/items/9299410", "img": "https://booth.pximg.net/c/300x300_a2_g5/f3aa3968-1933-4ddd-9faf-8e50c4c44bb9/i/9299410/1c152d58-bfce-4fe8-8d7d-73ecd15ef69f_base_resized.jpg"}, {"cat": "アクセ", "shop": "ALICE", "name": "Classy Muffler -クラッシーマフラー-", "url": "https://aliceinshelter.booth.pm/items/9298646", "img": "https://booth.pximg.net/c/300x300_a2_g5/1ed0371c-24df-42e4-9b32-f9d27bdba98f/i/9298646/0c4315cf-c949-4d94-9c41-67cfeb90b6b9_base_resized.jpg"}]}, {"n": 11, "type": "choice", "items": [{"cat": "衣装単品", "shop": "cherry neru", "name": "Neon_Dive", "url": "https://neru0606.booth.pm/items/7069949", "img": "https://booth.pximg.net/c/300x300_a2_g5/b1574cea-1837-4fdb-9654-27cc43c52f3a/i/7069949/af3c91ad-4341-4bae-b859-1d377559c4b0_base_resized.jpg"}, {"cat": "ギミック", "shop": "KengoNakao WORKS", "name": "Nakao Filter Vol.1【VirtualLens 2 専用アドオン】", "url": "https://nkkengo.booth.pm/items/8998560", "img": "https://booth.pximg.net/c/300x300_a2_g5/a01b2dc0-a1f2-47b6-aa37-a9afc742f6d4/i/8998560/d92fb0b8-a905-4497-b1c1-98f2ce15d44a_base_resized.jpg"}]}, {"n": 12, "type": "choice", "items": [{"cat": "衣装単品", "shop": "ALICE", "name": "30%OFFセール服から2着", "url": "https://aliceinshelter.booth.pm/item_lists/mzGTbe5b", "img": "https://booth.pximg.net/c/620x620/1ed0371c-24df-42e4-9b32-f9d27bdba98f/i/4367287/f755e890-aec2-45f6-a045-58a3740e73c5_base_resized.jpg"}, {"cat": "衣装フル", "shop": "ALICE", "name": "30%OFFセール服から1着", "url": "https://aliceinshelter.booth.pm/item_lists/mzGTbe5b", "img": "https://booth.pximg.net/c/620x620/1ed0371c-24df-42e4-9b32-f9d27bdba98f/i/4367287/f755e890-aec2-45f6-a045-58a3740e73c5_base_resized.jpg"}]}, {"n": 13, "type": "one", "items": [{"cat": "", "shop": "TiramisU", "name": "Snow Kid【18 avatars】", "url": "https://yoki1004.booth.pm/items/6495255", "img": "https://booth.pximg.net/c/300x300_a2_g5/ae2afd3a-18b7-4c8e-bdc1-00aa357cded4/i/6495255/18f27de1-495b-4f43-a082-81b7893e564a_base_resized.jpg"}]}, {"n": 14, "type": "one", "items": [{"cat": "", "shop": "Nico25", "name": "MASIMARO PAW【20アバター対応】", "url": "https://nico25nico.booth.pm/items/9443162", "img": "https://booth.pximg.net/c/300x300_a2_g5/da2ac8d8-2e8e-42d4-a2ad-737816b95907/i/9443162/485691b6-ed18-4cef-8c93-af28cd55ed89_base_resized.jpg"}]}, {"n": 15, "type": "one", "items": [{"cat": "", "shop": "PLUMARIUM", "name": "Gear Lapin【13アバター対応】", "url": "https://booth.pm/ja/items/6967535", "img": "https://booth.pximg.net/c/300x300_a2_g5/a6ae9650-b49a-45a8-b054-2fffbda8a4f3/i/6967535/4e8b68e4-02c6-44bd-a949-475d3b9e2d6d_base_resized.jpg"}]}];
+const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮';
+
+function store(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); return v; } catch (e) {}
+  return null;
+}
+function newKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
+const KEY = store('gx_key2') || newKey();
+const canSave = store('gx_key2', KEY) === KEY;
+const hashes = {}; // 番号ごとの自分の目印。サーバーが返す値と一致する登録だけ取り消せる
+const cards = {};
+let demo = [], seq = 0, loaded = false, busy = false, netError = false, loading = null, timer = 0;
+
+async function hashOf(n) {
+  if (!crypto.subtle) return null;
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(n + ':' + KEY));
+  return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+PRIZES.forEach(p => {
+  const card = el('section', 'card' + (p.type === 'set' ? ' pair' : ''));
+  const head = el('div', 'head');
+  head.append(el('span', 'no', CIRCLED[p.n - 1]));
+  if (p.type !== 'one') head.append(el('span', 'badge', p.type === 'set' ? '2点セット' : 'どちらか選択'));
+  card.append(head);
+  if (p.type === 'choice') card.classList.add('pair');
+  const items = p.items.map((it, i) => {
+    const box = el('div', 'item');
+    const a = el('a');
+    a.href = it.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const img = el('img'); img.src = it.img; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+    const text = el('div');
+    text.append(el('div', 'shop', (it.cat ? '【' + it.cat + '】' : '') + it.shop), el('div', 'name', it.name));
+    text.append(el('div', 'more', '商品ページ ↗'));
+    a.append(img, text);
+    box.append(a);
+    if (p.type === 'choice') {
+      const label = el('label');
+      const radio = el('input'); radio.type = 'radio'; radio.name = 'c' + p.n; radio.value = i + 1;
+      label.append(radio, 'こちらを選ぶ');
+      box.append(label);
+    }
+    card.append(box);
+    return box;
+  });
+
+  const foot = el('div', 'foot');
+  const form = el('form');
+  const input = el('input'); input.type = 'text'; input.maxLength = 30; input.placeholder = '名前'; input.setAttribute('aria-label', '名前');
+  const button = el('button', '', '登録'); button.disabled = true;
+  form.append(input, button);
+  const done = el('div'); done.hidden = true;
+  const winner = el('div', 'winner');
+  const cancel = el('button', 'cancel', '取り消す'); cancel.type = 'button';
+  const ask = el('div', 'ask'); ask.hidden = true;
+  const keep = el('button', 'keep', 'やめる'); keep.type = 'button';
+  const yes = el('button', 'yes', '本当に取り消す'); yes.type = 'button';
+  ask.append(keep, yes);
+  done.append(winner, cancel, ask);
+  foot.append(form, done);
+  card.append(foot);
+  document.getElementById('grid').append(card);
+  const c = cards[p.n] = { p, card, items, form, input, button, done, winner, cancel, ask, yes, mine: false, asking: false, armed: false, timers: [] };
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = input.value.trim();
+    const picked = card.querySelector('input[type=radio]:checked');
+    if (!name) return say('名前を入力してください');
+    if (p.type === 'choice' && !picked) return say(CIRCLED[p.n - 1] + ' はどちらかを選んでください');
+    send({ action: 'claim', n: p.n, option: picked ? Number(picked.value) : 0, name, key: KEY });
+  });
+  cancel.addEventListener('click', () => {
+    stopAsk(c);
+    c.asking = true;
+    // ダブルタップで確定しないように少し待ち、放置されたら元に戻す
+    c.timers = [setTimeout(() => { c.armed = true; update(); }, 600), setTimeout(() => { stopAsk(c); update(); }, 5000)];
+    update();
+  });
+  keep.addEventListener('click', () => { stopAsk(c); update(); });
+  yes.addEventListener('click', () => { stopAsk(c); send({ action: 'cancel', n: p.n, key: KEY }); });
+});
+
+function stopAsk(c) { c.timers.forEach(clearTimeout); c.asking = false; c.armed = false; }
+function update() {
+  const off = busy || !loaded || netError;
+  Object.values(cards).forEach(c => {
+    c.button.disabled = c.cancel.disabled = off;
+    c.cancel.hidden = !c.mine || c.asking;
+    c.ask.hidden = !c.mine || !c.asking;
+    c.yes.disabled = off || !c.armed;
+  });
+}
+function say(msg) { document.getElementById('msg').textContent = msg; }
+function showNet() {
+  const box = document.getElementById('net');
+  box.textContent = '';
+  if (netError) {
+    const retry = el('button', '', '再読み込み'); retry.type = 'button';
+    retry.addEventListener('click', load);
+    box.append('読み込めませんでした。通信を確認してください。', retry);
+  } else if (!API_URL) {
+    box.textContent = 'お試し表示中です(入力は共有されません)';
+  } else if (!canSave || !crypto.subtle) {
+    box.textContent = 'このブラウザでは、再読み込みすると取り消せなくなることがあります。';
+  }
+}
+
+function render(claims) {
+  loaded = true;
+  netError = false;
+  let count = 0;
+  Object.values(cards).forEach(c => {
+    const hit = claims.find(x => String(x.n) === String(c.p.n));
+    const wasTaken = c.card.classList.contains('taken');
+    if (hit) count++;
+    c.card.classList.toggle('taken', !!hit);
+    c.form.hidden = !!hit;
+    c.done.hidden = !hit;
+    c.mine = !!(hit && hit.h && hit.h === hashes[c.p.n]);
+    if (!c.mine) stopAsk(c);
+    c.items.forEach((box, i) => {
+      box.classList.toggle('off', !!hit && c.p.type === 'choice' && hit.option !== i + 1);
+      const radio = box.querySelector('input[type=radio]');
+      if (!radio) return;
+      radio.disabled = !!hit;
+      if (hit) radio.checked = hit.option === i + 1;
+      else if (wasTaken) radio.checked = false;
+    });
+    if (hit) {
+      const chosen = c.p.type === 'choice' && c.p.items[hit.option - 1];
+      c.winner.textContent = '🎁 ' + hit.name + ' さんが獲得' + (chosen ? '(' + chosen.name + ')' : '');
+    }
+  });
+  document.getElementById('count').textContent = '登録済み ' + count + ' / ' + PRIZES.length;
+  showNet();
+  update();
+}
+
+function demoApi(q) {
+  if (q) {
+    const i = demo.findIndex(x => x.n === q.n);
+    if (q.action === 'claim' && i < 0) demo.push({ n: q.n, option: q.option, name: q.name, h: hashes[q.n] });
+    if (q.action === 'cancel' && i >= 0) demo.splice(i, 1);
+  }
+  return Promise.resolve({ ok: true, claims: demo });
+}
+async function api(q, ctl) {
+  if (!API_URL) return demoApi(q);
+  // サーバーの順番待ち(最大15秒)より長くする
+  const limit = setTimeout(() => ctl.abort(), q ? 30000 : 20000);
+  try {
+    const opt = q ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q) } : { cache: 'no-store' };
+    const r = await fetch(API_URL, Object.assign(opt, { signal: ctl.signal }));
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
+function schedule() {
+  clearTimeout(timer);
+  if (API_URL && !document.hidden) timer = setTimeout(load, 10000);
+}
+async function load() {
+  clearTimeout(timer);
+  if (busy || loading) return;
+  const ctl = loading = new AbortController();
+  const at = seq;
+  try {
+    const res = await api(null, ctl);
+    if (at !== seq) return;
+    if (!res.ok) throw new Error(res.error);
+    render(res.claims);
+  } catch (e) {
+    if (at !== seq) return;
+    netError = true;
+    showNet();
+  } finally {
+    if (loading === ctl) { loading = null; update(); schedule(); }
+  }
+}
+async function send(q) {
+  if (busy) return;
+  busy = true; seq++;
+  if (loading) { loading.abort(); loading = null; }
+  clearTimeout(timer);
+  update();
+  say('送信中…');
+  let res = null;
+  try {
+    res = await api(q, new AbortController());
+    say(res.ok ? (q.action === 'claim' ? '登録しました' : '取り消しました') : res.error);
+  } catch (e) {
+    say('送信できたか確認できませんでした。表示を確認してから、もう一度お試しください。');
+  }
+  busy = false;
+  if (res && res.claims) { render(res.claims); schedule(); }
+  else { update(); load(); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else load(); });
+(async () => {
+  for (const p of PRIZES) hashes[p.n] = await hashOf(p.n);
+  load();
+})();
+</script>
+</body>
+</html>
